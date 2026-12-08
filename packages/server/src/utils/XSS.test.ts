@@ -64,6 +64,46 @@ describe('getCorsOptions', () => {
         })
     })
 
+    describe('null origin', () => {
+        const { isPublicChatflowRequest } = jest.requireMock('./domainValidation')
+        const SAVED_NULL = process.env.CORS_ALLOW_NULL_ORIGIN
+
+        afterEach(() => {
+            if (SAVED_NULL !== undefined) process.env.CORS_ALLOW_NULL_ORIGIN = SAVED_NULL
+            else delete process.env.CORS_ALLOW_NULL_ORIGIN
+        })
+
+        function isAllowed(url: string, isPublic: boolean): Promise<boolean> {
+            isPublicChatflowRequest.mockReturnValue(isPublic)
+            return new Promise((resolve) => {
+                getCorsOptions()({ url }, (_err: any, options: any) => {
+                    options.origin('null', (_e: any, allow: boolean) => resolve(allow))
+                })
+            })
+        }
+
+        it('blocks null by default', async () => {
+            delete process.env.CORS_ALLOW_NULL_ORIGIN
+            process.env.CORS_ORIGINS = '*'
+            expect(await isAllowed('/api/v1/prediction/abc', true)).toBe(false)
+        })
+
+        it('allows null on prediction URL when flag is on', async () => {
+            process.env.CORS_ALLOW_NULL_ORIGIN = 'true'
+            expect(await isAllowed('/api/v1/prediction/abc', true)).toBe(true)
+        })
+
+        it('blocks null on non-prediction URL when flag is on', async () => {
+            process.env.CORS_ALLOW_NULL_ORIGIN = 'true'
+            expect(await isAllowed('/api/v1/chatflows', false)).toBe(false)
+        })
+
+        it('blocks null on session endpoint when flag is on', async () => {
+            process.env.CORS_ALLOW_NULL_ORIGIN = 'true'
+            expect(await isAllowed('/api/v1/auth/login', true)).toBe(false)
+        })
+    })
+
     describe('validateCorsConfig', () => {
         beforeEach(() => jest.clearAllMocks())
 

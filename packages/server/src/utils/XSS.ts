@@ -98,7 +98,11 @@ export function getCorsOptions(): any {
                 if (!originLc) return originCallback(null, true)
 
                 // Block null origins (sandboxed iframes, data: URIs, file:// pages)
-                if (originLc === 'null') return originCallback(null, false)
+                // unless explicitly opted in, and then only for public prediction endpoints (e.g. Power BI custom visuals)
+                if (originLc === 'null') {
+                    const allowNull = process.env.CORS_ALLOW_NULL_ORIGIN === 'true' && isPublicChatflowReq && !isSessionEndpoint(req.url)
+                    return originCallback(null, allowNull)
+                }
 
                 // Session-issuing endpoints: ignore global wildcard, use APP_URL origin or explicit CORS_ORIGINS list
                 if (isSessionEndpoint(req.url)) {
